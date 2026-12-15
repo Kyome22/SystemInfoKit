@@ -48,6 +48,7 @@ Follow `.claude/skills/add-language/SKILL.md`.
 - **Leave the battery capacity key alone.** No key reproduces the Battery Health percentage in System Settings, and switching keys has drawn "the battery info is wrong" reports before. `MeasuredValues/README.md` has the measurements.
 - **The macOS 27+ `percentage` has no `min(…, 1)` on purpose**, because `BatteryData.CurrentCapacity` cannot exceed 100. The clamp on `maxCapacity` is needed: new batteries report above `DesignCapacity`.
 - **`adapterName == nil` means exactly "running on battery".** Plugged in but not charging still shows the adapter. `AdapterDetails.Watts` is the negotiated wattage, not the adapter's rating.
+- **`powerInput` reads `PowerTelemetryData.SystemPowerIn` only while `ExternalConnected == 1`.** It matches `SystemVoltageIn` × `SystemCurrentIn` in every dump. Do not add a system load figure from `SystemLoad` or `BatteryPower`: `BatteryPower` reads about 65.5 W low when charging faster than about 32.8 W, so `SystemLoad` comes out wrong.
 - **Intel Macs are out of scope.** Do not add Intel-specific handling on speculation.
 - **`Percentage.width`** (default 4, batteries 5) feeds the golden strings in the README and the repository tests.
 - **`_description` on `SystemInfo`** is package-wide despite the underscore; `BatteryInfo` builds `description` from it.
