@@ -27,6 +27,9 @@ struct BatteryRepositoryTests {
                             ]),
                             "CycleCount" : NSNumber(integerLiteral: 7),
                             "Temperature" : NSNumber(integerLiteral: 3019),
+                            "PowerTelemetryData" : NSDictionary(dictionary: [
+                                "SystemPowerIn" : NSNumber(integerLiteral: 63060),
+                            ]),
                             "BatteryData" : NSDictionary(dictionary: [
                                 "CurrentCapacity" : NSNumber(value: 98.2),
                                 "FullChargeCapacity" : NSNumber(integerLiteral: 5982),
@@ -47,6 +50,7 @@ struct BatteryRepositoryTests {
         let expect = [
             "Battery:  98.2%",
             "Power Source: 140W USB-C Power Adapter",
+            "Power Input: 63.1 W",
             "Max Capacity:  95.7%",
             "Cycle Count: 7",
             "Temperature: 30.2°C",
@@ -144,6 +148,35 @@ struct BatteryRepositoryTests {
     }
 
     @Test
+    func update_with_adapter_missing_power_telemetry() async throws {
+        let state = OSAllocatedUnfairLock<State>(initialState: .init())
+        let sut = BatteryRepository(
+            .testDependencies(
+                ioKitClient: testDependency(of: IOKitClient.self) {
+                    $0.getMatchingService = { _, _ in 1 }
+                    $0.registryEntryCreateCFProperties = { _, pointer, _, _ in
+                        let dict = NSMutableDictionary(dictionary: [
+                            "BatteryInstalled" : NSNumber(booleanLiteral: true),
+                            "ExternalConnected" : NSNumber(booleanLiteral: true),
+                            "AdapterDetails" : NSDictionary(dictionary: [
+                                "Name" : "140W USB-C Power Adapter",
+                            ]),
+                        ])
+                        pointer?.pointee = Unmanaged.passRetained(dict)
+                        return kIOReturnSuccess
+                    }
+                },
+                stateClient: .testDependency(state)
+            ),
+            language: .english
+        )
+        await sut.update()
+        let actual = try #require({ state.withLock(\.bundle.batteryInfo) }())
+        #expect(actual.powerInput == nil)
+        #expect(actual.details[1] == "Max Capacity:  0.0%")
+    }
+
+    @Test
     func update_on_battery() async throws {
         let state = OSAllocatedUnfairLock<State>(initialState: .init())
         let sut = BatteryRepository(
@@ -157,6 +190,9 @@ struct BatteryRepositoryTests {
                             "AdapterDetails" : NSDictionary(dictionary: [
                                 "FamilyCode" : NSNumber(integerLiteral: 0),
                             ]),
+                            "PowerTelemetryData" : NSDictionary(dictionary: [
+                                "SystemPowerIn" : NSNumber(integerLiteral: 0),
+                            ]),
                         ])
                         pointer?.pointee = Unmanaged.passRetained(dict)
                         return kIOReturnSuccess
@@ -169,6 +205,7 @@ struct BatteryRepositoryTests {
         await sut.update()
         let actual = try #require({ state.withLock(\.bundle.batteryInfo) }())
         #expect(actual.details.first == "Power Source: Battery")
+        #expect(actual.powerInput == nil)
     }
 
     @Test

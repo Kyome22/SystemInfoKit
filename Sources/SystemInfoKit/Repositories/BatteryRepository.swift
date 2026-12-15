@@ -83,6 +83,10 @@ struct BatteryRepository: SystemRepository {
             } else {
                 string(localized: "batteryUnknown")
             }
+            if let telemetry = batteryDict["PowerTelemetryData"] as? [String: AnyObject],
+               let systemPowerIn = telemetry["SystemPowerIn"] as? Double {
+                result.powerInput = .init(watts: systemPowerIn / 1000, language: language)
+            }
         }
         if let cycleCount = batteryDict["CycleCount"] as? Int {
             result.cycleCount = cycleCount
