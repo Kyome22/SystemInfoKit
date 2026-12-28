@@ -37,10 +37,11 @@ struct CPURepository: SystemRepository {
 
         let previousLoadInfo = stateClient.withLock(\.previousLoadInfo)
         let loadInfo = hostCPULoadInfo()
-        let userDiff = Double(loadInfo.cpu_ticks.0 - previousLoadInfo.cpu_ticks.0)
-        let systemDiff  = Double(loadInfo.cpu_ticks.1 - previousLoadInfo.cpu_ticks.1)
-        let idleDiff = Double(loadInfo.cpu_ticks.2 - previousLoadInfo.cpu_ticks.2)
-        let niceDiff = Double(loadInfo.cpu_ticks.3 - previousLoadInfo.cpu_ticks.3)
+        // The tick counters are 32-bit and wrap around on Macs that stay up for weeks.
+        let userDiff = Double(loadInfo.cpu_ticks.0 &- previousLoadInfo.cpu_ticks.0)
+        let systemDiff  = Double(loadInfo.cpu_ticks.1 &- previousLoadInfo.cpu_ticks.1)
+        let idleDiff = Double(loadInfo.cpu_ticks.2 &- previousLoadInfo.cpu_ticks.2)
+        let niceDiff = Double(loadInfo.cpu_ticks.3 &- previousLoadInfo.cpu_ticks.3)
         stateClient.withLock { $0.previousLoadInfo = loadInfo }
 
         let totalTicks = systemDiff + userDiff + idleDiff + niceDiff
